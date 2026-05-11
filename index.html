@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ScriptForge — YouTube Shorts AI Writer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0e1117;
+      --surface2: #141820;
+      --border: rgba(255,255,255,0.07);
+      --accent: #ff3c3c;
+      --accent2: #ff7a3c;
+      --gold: #ffd166;
+      --blue: #3caaff;
+      --green: #3cffa0;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --glow: rgba(255,60,60,0.15);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header */
+    header {
+      padding: 24px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px var(--glow);
+    }
+
+    .logo-text {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 26px;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #fff, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .header-badge {
+      background: rgba(255,60,60,0.1);
+      border: 1px solid rgba(255,60,60,0.3);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+
+    /* Hero section */
+    .hero {
+      text-align: center;
+      padding: 60px 20px 40px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(48px, 8vw, 90px);
+      letter-spacing: 4px;
+      line-height: 0.95;
+      margin-bottom: 16px;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-desc {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Main container */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Category selector */
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+
+    .categories {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .cat-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 12px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cat-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .cat-btn:hover { transform: translateY(-2px); }
+
+    .cat-btn.active {
+      border-color: transparent;
+      box-shadow: 0 0 0 2px var(--cat-color), 0 8px 24px rgba(0,0,0,0.4);
+    }
+
+    .cat-btn.active::before { opacity: 1; }
+
+    .cat-btn[data-cat="horror"] { --cat-color: #ff3c3c; }
+    .cat-btn[data-cat="horror"]::before { background: linear-gradient(135deg, rgba(255,60,60,0.12), transparent); }
+    .cat-btn[data-cat="educational"] { --cat-color: #3caaff; }
+    .cat-btn[data-cat="educational"]::before { background: linear-gradient(135deg, rgba(60,170,255,0.12), transparent); }
+    .cat-btn[data-cat="motivational"] { --cat-color: #ffd166; }
+    .cat-btn[data-cat="motivational"]::before { background: linear-gradient(135deg, rgba(255,209,102,0.12), transparent); }
+    .cat-btn[data-cat="facts"] { --cat-color: #3cffa0; }
+    .cat-btn[data-cat="facts"]::before { background: linear-gradient(135deg, rgba(60,255,160,0.12), transparent); }
+
+    .cat-icon { font-size: 28px; margin-bottom: 8px; display: block; }
+
+    .cat-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.5px;
+    }
+
+    .cat-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .cat-btn.active .cat-name { color: var(--cat-color); }
+
+    /* Input area */
+    .input-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 6px 6px 6px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+      transition: border-color 0.2s;
+    }
+
+    .input-group:focus-within {
+      border-color: rgba(255,60,60,0.4);
+      box-shadow: 0 0 0 3px rgba(255,60,60,0.05);
+    }
+
+    .topic-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      padding: 14px 0;
+    }
+
+    .topic-input::placeholder { color: var(--muted); }
+
+    .generate-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 14px 28px;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: all 0.2s;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .generate-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(255,60,60,0.35);
+    }
+
+    .generate-btn:active { transform: translateY(0); }
+
+    .generate-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Loading state */
+    .loader {
+      display: none;
+      text-align: center;
+      padding: 60px;
+    }
+
+    .loader.visible { display: block; }
+
+    .loader-bars {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .loader-bar {
+      width: 4px;
+      height: 40px;
+      background: var(--accent);
+      border-radius: 4px;
+      animation: barPulse 1s ease-in-out infinite;
+    }
+
+    .loader-bar:nth-child(2) { animation-delay: 0.15s; background: var(--accent2); }
+    .loader-bar:nth-child(3) { animation-delay: 0.3s; background: var(--gold); }
+    .loader-bar:nth-child(4) { animation-delay: 0.45s; background: var(--accent2); }
+    .loader-bar:nth-child(5) { animation-delay: 0.6s; background: var(--accent); }
+
+    @keyframes barPulse {
+      0%, 100% { transform: scaleY(0.4); opacity: 0.5; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .loader-text {
+      color: var(--muted);
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    /* Output area */
+    .output-area {
+      display: none;
+      animation: fadeUp 0.4s ease;
+    }
+
+    .output-area.visible { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .output-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 22px;
+      letter-spacing: 2px;
+      color: var(--text);
+    }
+
+    .token-badge {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--green);
+    }
+
+    /* Script sections */
+    .script-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .script-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .script-block:hover { border-color: rgba(255,255,255,0.12); }
+
+    .block-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .block-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .block-label.hook { color: var(--accent); }
+    .block-label.script { color: var(--accent2); }
+    .block-label.title { color: var(--gold); }
+    .block-label.seo { color: var(--blue); }
+    .block-label.tags { color: var(--green); }
+    .block-label.raw { color: var(--muted); }
+
+    .copy-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .copy-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
+
+    .block-content {
+      padding: 16px 18px;
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--text);
+    }
+
+    .block-content.mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .tag-chip {
+      display: inline-block;
+      background: rgba(60,255,160,0.1);
+      border: 1px solid rgba(60,255,160,0.2);
+      color: var(--green);
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-size: 12px;
+      margin: 3px;
+    }
+
+    /* Error */
+    .error-box {
+      display: none;
+      background: rgba(255,60,60,0.08);
+      border: 1px solid rgba(255,60,60,0.25);
+      border-radius: 12px;
+      padding: 16px 20px;
+      color: var(--accent);
+      font-size: 14px;
+    }
+
+    .error-box.visible { display: block; }
+
+    /* Copy all button */
+    .copy-all-btn {
+      width: 100%;
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .copy-all-btn:hover {
+      background: var(--surface2);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.12);
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      header { padding: 16px 20px; }
+      .hero { padding: 40px 20px 30px; }
+      .categories { grid-template-columns: repeat(2, 1fr); }
+      .generate-btn span { display: none; }
+    }
+
+    /* Subtle glow bg */
+    .glow-bg {
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,60,60,0.04) 0%, transparent 70%);
+      top: -200px;
+      right: -200px;
+      pointer-events: none;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+
+<div class="glow-bg"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎬</div>
+    <div>
+      <div class="logo-text">ScriptForge</div>
+      <div class="logo-sub">AI YouTube Shorts Writer</div>
+    </div>
+  </div>
+  <div class="header-badge">⚡ SHORTS ONLY</div>
+</header>
+
+<div class="hero">
+  <div class="hero-title">WRITE VIRAL<br><span>SHORTS SCRIPTS</span><br>IN SECONDS</div>
+  <p class="hero-desc">AI-powered scripts for YouTube Shorts — hooks, titles, SEO descriptions & tags. All under 60 seconds.</p>
+</div>
+
+<div class="container">
+
+  <div class="section-label">01 — Choose Your Category</div>
+  <div class="categories">
+    <button class="cat-btn active" data-cat="horror" onclick="selectCat(this)">
+      <span class="cat-icon">👻</span>
+      <div class="cat-name">Horror</div>
+      <div class="cat-desc">Scary stories</div>
+    </button>
+    <button class="cat-btn" data-cat="educational" onclick="selectCat(this)">
+      <span class="cat-icon">🧠</span>
+      <div class="cat-name">Educational</div>
+      <div class="cat-desc">Learn & teach</div>
+    </button>
+    <button class="cat-btn" data-cat="motivational" onclick="selectCat(this)">
+      <span class="cat-icon">🔥</span>
+      <div class="cat-name">Motivational</div>
+      <div class="cat-desc">Inspire action</div>
+    </button>
+    <button class="cat-btn" data-cat="facts" onclick="selectCat(this)">
+      <span class="cat-icon">⚡</span>
+      <div class="cat-name">Facts</div>
+      <div class="cat-desc">Viral knowledge</div>
+    </button>
+  </div>
+
+  <div class="section-label">02 — Enter Your Topic</div>
+  <div class="input-group">
+    <input
+      class="topic-input"
+      id="topicInput"
+      type="text"
+      placeholder="e.g. 'a haunted hotel room' or 'how black holes work'..."
+      maxlength="200"
+    />
+    <button class="generate-btn" id="genBtn" onclick="generateScript()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5,3 19,12 5,21"/></svg>
+      <span>Generate Script</span>
+    </button>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+  <div class="loader" id="loader">
+    <div class="loader-bars">
+      <div class="loader-bar"></div>
+      <div class="loader-bar"></div>
+      <div class="loader-bar"></div>
+      <div class="loader-bar"></div>
+      <div class="loader-bar"></div>
+    </div>
+    <div class="loader-text">Crafting your viral script...</div>
+  </div>
+
+  <div class="output-area" id="outputArea">
+    <div class="output-header">
+      <div class="output-title">YOUR SCRIPT IS READY</div>
+      <div class="token-badge" id="tokenBadge">tokens: —</div>
+    </div>
+    <div class="script-sections" id="scriptSections"></div>
+    <button class="copy-all-btn" onclick="copyAll()">📋 Copy Full Script</button>
+  </div>
+
+</div>
+
+<script>
+  let selectedCat = 'horror';
+  let lastRawScript = '';
+
+  function selectCat(btn) {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedCat = btn.dataset.cat;
+  }
+
+  async function generateScript() {
+    const topic = document.getElementById('topicInput').value.trim();
+    if (!topic) {
+      showError('Please enter a topic first!');
+      return;
+    }
+
+    hideError();
+    showLoader(true);
+    hideOutput();
+    document.getElementById('genBtn').disabled = true;
+
+    try {
+      const res = await fetch('/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, category: selectedCat })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        showError(data.error || 'Something went wrong. Make sure the backend is running.');
+        return;
+      }
+
+      lastRawScript = data.script;
+      renderScript(data.script, data.tokens);
+
+    } catch (err) {
+      showError('Cannot connect to backend. Make sure app.py is running on port 5000.');
+    } finally {
+      showLoader(false);
+      document.getElementById('genBtn').disabled = false;
+    }
+  }
+
+  function renderScript(raw, tokens) {
+    const sections = parseScript(raw);
+    const container = document.getElementById('scriptSections');
+    container.innerHTML = '';
+
+    const blocks = [
+      { key: 'HOOK', label: 'hook', icon: '🪝', desc: 'Opening Hook' },
+      { key: 'SCRIPT', label: 'script', icon: '📜', desc: 'Full Script' },
+      { key: 'TITLE', label: 'title', icon: '🏷️', desc: 'YouTube Title' },
+      { key: 'SEO DESCRIPTION', label: 'seo', icon: '🔍', desc: 'SEO Description' },
+      { key: 'TAGS', label: 'tags', icon: '🏷', desc: 'Hashtags & Tags' },
+    ];
+
+    let hasAnySection = false;
+
+    blocks.forEach(block => {
+      if (sections[block.key]) {
+        hasAnySection = true;
+        const div = document.createElement('div');
+        div.className = 'script-block';
+
+        let contentHtml = '';
+        if (block.key === 'TAGS') {
+          const tags = sections[block.key].split(',').map(t => t.trim()).filter(Boolean);
+          contentHtml = `<div class="block-content">${tags.map(t => `<span class="tag-chip">${t}</span>`).join('')}</div>`;
+        } else {
+          contentHtml = `<div class="block-content">${escapeHtml(sections[block.key])}</div>`;
+        }
+
+        div.innerHTML = `
+          <div class="block-header">
+            <span class="block-label ${block.label}">${block.icon} ${block.desc}</span>
+            <button class="copy-btn" onclick="copyBlock('${block.key}', this)">Copy</button>
+          </div>
+          ${contentHtml}
+        `;
+        container.appendChild(div);
+      }
+    });
+
+    // If parsing fails, show raw output
+    if (!hasAnySection) {
+      const div = document.createElement('div');
+      div.className = 'script-block';
+      div.innerHTML = `
+        <div class="block-header">
+          <span class="block-label raw">📄 Generated Script</span>
+          <button class="copy-btn" onclick="copyText(\`${escapeForAttr(raw)}\`, this)">Copy</button>
+        </div>
+        <div class="block-content">${escapeHtml(raw)}</div>
+      `;
+      container.appendChild(div);
+    }
+
+    // Token info
+    if (tokens && tokens.total_tokens) {
+      document.getElementById('tokenBadge').textContent =
+        `↑${tokens.prompt_tokens || 0} ↓${tokens.completion_tokens || 0} total:${tokens.total_tokens}`;
+    }
+
+    document.getElementById('outputArea').classList.add('visible');
+    document.getElementById('outputArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function parseScript(text) {
+    const result = {};
+    const patterns = [
+      { key: 'HOOK', regex: /HOOK:\s*([\s\S]*?)(?=\nSCRIPT:|$)/i },
+      { key: 'SCRIPT', regex: /SCRIPT:\s*([\s\S]*?)(?=\nTITLE:|$)/i },
+      { key: 'TITLE', regex: /TITLE:\s*([\s\S]*?)(?=\nSEO DESCRIPTION:|$)/i },
+      { key: 'SEO DESCRIPTION', regex: /SEO DESCRIPTION:\s*([\s\S]*?)(?=\nTAGS:|$)/i },
+      { key: 'TAGS', regex: /TAGS:\s*([\s\S]*?)$/i },
+    ];
+    patterns.forEach(({ key, regex }) => {
+      const match = text.match(regex);
+      if (match) result[key] = match[1].trim();
+    });
+    return result;
+  }
+
+  function copyBlock(key, btn) {
+    const sections = parseScript(lastRawScript);
+    if (sections[key]) {
+      navigator.clipboard.writeText(sections[key]);
+      btn.textContent = '✓ Copied';
+      setTimeout(() => btn.textContent = 'Copy', 1800);
+    }
+  }
+
+  function copyText(text, btn) {
+    navigator.clipboard.writeText(text);
+    btn.textContent = '✓ Copied';
+    setTimeout(() => btn.textContent = 'Copy', 1800);
+  }
+
+  function copyAll() {
+    navigator.clipboard.writeText(lastRawScript);
+    const btn = event.target;
+    btn.textContent = '✓ Full Script Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy Full Script', 2000);
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('errorBox');
+    box.textContent = '⚠️ ' + msg;
+    box.classList.add('visible');
+  }
+
+  function hideError() { document.getElementById('errorBox').classList.remove('visible'); }
+  function showLoader(v) {
+    document.getElementById('loader').classList.toggle('visible', v);
+  }
+  function hideOutput() { document.getElementById('outputArea').classList.remove('visible'); }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  }
+  function escapeForAttr(str) {
+    return str.replace(/`/g, '\\`').replace(/\$/g, '\\$');
+  }
+
+  // Enter key support
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('topicInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') generateScript();
+    });
+  });
+</script>
+</body>
+</html>
